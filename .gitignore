@@ -1,0 +1,45 @@
+# ============================================
+# ROOT .gitignore — ai-study-assistant/
+# ============================================
+
+# --- OS files ---
+.DS_Store
+Thumbs.db
+
+# --- Environment variables ---
+.env
+.env.local
+.env.production
+.env.staging
+
+# --- IDE ---
+.vscode/settings.json
+.idea/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# --- Node ---
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- Expo ---
+.expo/
+*.jks
+*.keystore
+
+# --- ChromaDB ---
+chroma_data/
+
+# --- Misc ---
+*.log
