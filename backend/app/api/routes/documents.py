@@ -26,3 +26,11 @@ async def upload_document(file: UploadFile = File(...), user_id: str = Depends(g
 async def list_documents(user_id: str = Depends(get_current_user_id)):
     result = await document_service.get_user_documents(user_id)
     return {"documents": result}
+
+@router.delete("/{document_id}")
+async def delete_document(document_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        await document_service.delete_document(user_id, document_id)
+        return {"status": "deleted"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))

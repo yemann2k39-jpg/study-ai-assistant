@@ -19,6 +19,7 @@ langchain==0.3.0
 langchain-core==0.3.21
 langchain-community==0.3.0
 langchain-text-splitters==0.3.0
+langchain-chroma
 
 # --- Official Google GenAI SDK ---
 google-genai

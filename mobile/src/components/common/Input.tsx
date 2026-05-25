@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, TextInput, StyleSheet, ViewStyle } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity } from 'react-native';
 import { lightColors } from '../../theme';
 
 interface InputProps {
@@ -9,7 +9,6 @@ interface InputProps {
   placeholder?: string;
   secureTextEntry?: boolean;
   error?: string;
-  style?: ViewStyle;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   keyboardType?: 'default' | 'email-address' | 'numeric' | 'phone-pad';
 }
@@ -21,23 +20,34 @@ export default function Input({
   placeholder,
   secureTextEntry,
   error,
-  style,
   autoCapitalize = 'none',
   keyboardType = 'default',
 }: InputProps) {
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+
   return (
-    <View style={[styles.container, style]}>
+    <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput
-        style={[styles.input, error && styles.inputError]}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={lightColors.textTertiary}
-        secureTextEntry={secureTextEntry}
-        autoCapitalize={autoCapitalize}
-        keyboardType={keyboardType}
-      />
+      <View style={styles.inputWrapper}>
+        <TextInput
+          style={[styles.input, error && styles.inputError]}
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={lightColors.textTertiary}
+          secureTextEntry={secureTextEntry && !isPasswordVisible}
+          autoCapitalize={autoCapitalize}
+          keyboardType={keyboardType}
+        />
+        {secureTextEntry && (
+          <TouchableOpacity 
+            style={styles.eyeButton} 
+            onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+          >
+            <Text style={styles.eyeIcon}>{isPasswordVisible ? "🙈" : "👁️"}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
       {error && <Text style={styles.errorText}>{error}</Text>}
     </View>
   );
@@ -53,17 +63,30 @@ const styles = StyleSheet.create({
     color: lightColors.textPrimary,
     marginBottom: 6,
   },
-  input: {
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: lightColors.inputBackground,
     borderWidth: 1,
     borderColor: lightColors.inputBorder,
     borderRadius: 10,
+  },
+  input: {
+    flex: 1,
     padding: 14,
     fontSize: 16,
     color: lightColors.textPrimary,
   },
   inputError: {
     borderColor: lightColors.error,
+  },
+  eyeButton: {
+    padding: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  eyeIcon: {
+    fontSize: 18,
   },
   errorText: {
     color: lightColors.error,

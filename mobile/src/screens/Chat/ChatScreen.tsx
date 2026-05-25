@@ -1,33 +1,65 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { lightColors } from '../../theme';
 import { MessageRole } from '../../types';
 import apiClient from '../../services/api';
+import { useRoute } from '@react-navigation/native';
 
 export default function ChatScreen() {
+  const route = useRoute<any>();
+  const { documentId, documentName } = route.params || {};
+
   const [inputText, setInputText] = useState('');
-  const [messages, setMessages] = useState<any[]>([
-    { id: '1', role: MessageRole.ASSISTANT, content: 'Hello! Upload a document, then paste its Document ID below to start chatting.' }
-  ]);
-  const [docId, setDocId] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [sending, setSending] = useState(false);
+
+  // FIX: Use useRef instead of 'this' for functional components
+  const flatListRef = useRef<FlatList>(null);
+
+  // Fetch chat history from Supabase when the screen loads
+  useEffect(() => {
+    if (documentId) {
+      fetchHistory();
+    } else {
+      setMessages([
+        { id: '1', role: MessageRole.ASSISTANT, content: 'Please select a document from the Home tab to start chatting.' }
+      ]);
+      setLoadingHistory(false);
+    }
+  }, [documentId]);
+
+  const fetchHistory = async () => {
+    try {
+      const response = await apiClient.get(`/api/chat/history/${documentId}`);
+      const dbMessages = response.data.map((msg: any) => ({
+        id: msg.id,
+        role: msg.role,
+        content: msg.content
+      }));
+      setMessages(dbMessages);
+    } catch (error) {
+      console.error('Failed to load history', error);
+      setMessages([
+        { id: '1', role: MessageRole.ASSISTANT, content: 'Could not load chat history. Try again.' }
+      ]);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
 
   const handleSend = async () => {
-    if (!inputText.trim()) return;
-    if (!docId.trim()) {
-      Alert.alert('Missing Document ID', 'Please enter the Document ID you want to chat with (get it from the Home tab).');
-      return;
-    }
+    if (!inputText.trim() || !documentId) return;
 
     const userMessage = { id: Date.now().toString(), role: MessageRole.USER, content: inputText };
     setMessages(prev => [...prev, userMessage]);
     setInputText('');
-    setLoading(true);
+    setSending(true);
 
     try {
       const response = await apiClient.post('/api/chat/send', {
-        document_id: docId,
-        question: inputText,
+        document_id: documentId,
+        question: userMessage.content,
       });
 
       const aiMessage = { 
@@ -40,13 +72,22 @@ export default function ChatScreen() {
       const aiMessage = { 
         id: (Date.now() + 1).toString(), 
         role: MessageRole.ASSISTANT, 
-        content: 'Error getting response. Make sure the Document ID is correct and the file is processed.' 
+        content: 'Error getting response. Please try again.' 
       };
       setMessages(prev => [...prev, aiMessage]);
     } finally {
-      setLoading(false);
+      setSending(false);
     }
   };
+
+  if (loadingHistory) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={lightColors.primary} />
+        <Text style={styles.loadingText}>Loading chat history...</Text>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView 
@@ -54,17 +95,8 @@ export default function ChatScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={90}
     >
-      <View style={styles.idInputContainer}>
-        <TextInput
-          style={styles.idInput}
-          placeholder="Enter Document ID (from Home tab)"
-          placeholderTextColor={lightColors.textTertiary}
-          value={docId}
-          onChangeText={setDocId}
-        />
-      </View>
-
       <FlatList
+        ref={flatListRef}
         data={messages}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
@@ -81,19 +113,26 @@ export default function ChatScreen() {
           </View>
         )}
         contentContainerStyle={styles.messageList}
+        // Automatically scroll to bottom when new messages arrive
+        onContentSizeChange={() => flatListRef.current?.scrollToEnd()}
+        onLayout={() => flatListRef.current?.scrollToEnd()}
       />
 
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
-          placeholder="Ask about your document..."
+          placeholder={documentId ? "Ask about your document..." : "Select a document first"}
           placeholderTextColor={lightColors.textTertiary}
           value={inputText}
           onChangeText={setInputText}
-          editable={!loading}
+          editable={!sending && !!documentId}
           multiline
         />
-        <TouchableOpacity style={[styles.sendButton, loading && styles.disabledButton]} onPress={handleSend} disabled={loading}>
+        <TouchableOpacity 
+          style={[styles.sendButton, (sending || !documentId) && styles.disabledButton]} 
+          onPress={handleSend} 
+          disabled={sending || !documentId}
+        >
           <Text style={styles.sendButtonText}>↑</Text>
         </TouchableOpacity>
       </View>
@@ -106,19 +145,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: lightColors.background,
   },
-  idInputContainer: {
-    padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: lightColors.borderLight,
-    backgroundColor: lightColors.backgroundSecondary,
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: lightColors.background,
   },
-  idInput: {
-    backgroundColor: lightColors.inputBackground,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 14,
-    color: lightColors.textPrimary,
+  loadingText: {
+    marginTop: 12,
+    color: lightColors.textSecondary,
+    fontSize: 16,
   },
   messageList: {
     padding: 16,

@@ -9,21 +9,40 @@ import LoginScreen from '../screens/Auth/LoginScreen';
 import RegisterScreen from '../screens/Auth/RegisterScreen';
 import HomeScreen from '../screens/Home/HomeScreen';
 import UploadScreen from '../screens/Upload/UploadScreen';
-import ChatScreen from '../screens/Chat/ChatScreen';
+import ChatListScreen from '../screens/Chat/ChatListScreen';
+import ChatDetailScreen from '../screens/Chat/ChatDetailScreen';
+import NewChatScreen from '../screens/Chat/NewChatScreen';
 
 export type AuthStackParamList = {
   Login: undefined;
   Register: undefined;
 };
 
+export type ChatStackParamList = {
+  ChatList: undefined;
+  ChatDetail: { sessionId: string; sessionTitle: string };
+  NewChat: undefined;
+};
+
 export type MainTabParamList = {
   Home: undefined;
   Upload: undefined;
-  Chat: undefined;
+  ChatStack: undefined;
 };
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const MainTab = createBottomTabNavigator<MainTabParamList>();
+const ChatStack = createNativeStackNavigator<ChatStackParamList>();
+
+function ChatNavigator() {
+  return (
+    <ChatStack.Navigator screenOptions={{ headerShown: false }}>
+      <ChatStack.Screen name="ChatList" component={ChatListScreen} />
+      <ChatStack.Screen name="ChatDetail" component={ChatDetailScreen} options={({ route }) => ({ headerShown: true, headerTitle: (route.params as any)?.sessionTitle || 'Chat' })} />
+      <ChatStack.Screen name="NewChat" component={NewChatScreen} options={{ headerShown: true, headerTitle: 'New Chat' }} />
+    </ChatStack.Navigator>
+  );
+}
 
 function AuthNavigator() {
   return (
@@ -45,30 +64,16 @@ function MainNavigator() {
         headerTitleStyle: { fontWeight: 'bold' },
       }}
     >
-      <MainTab.Screen 
-        name="Home" 
-        component={HomeScreen} 
-        options={{ tabBarLabel: 'Home', headerTitle: 'My Documents' }}
-      />
-      <MainTab.Screen 
-        name="Upload" 
-        component={UploadScreen} 
-        options={{ tabBarLabel: 'Upload', headerTitle: 'Upload PDF' }}
-      />
-      <MainTab.Screen 
-        name="Chat" 
-        component={ChatScreen} 
-        options={{ tabBarLabel: 'Chat', headerTitle: 'Study Chat' }}
-      />
+      <MainTab.Screen name="Home" component={HomeScreen} options={{ tabBarLabel: 'Documents', headerTitle: 'My PDFs' }} />
+      <MainTab.Screen name="Upload" component={UploadScreen} options={{ tabBarLabel: 'Upload', headerTitle: 'Upload PDF' }} />
+      <MainTab.Screen name="ChatStack" component={ChatNavigator} options={{ tabBarLabel: 'Chats', headerShown: false }} />
     </MainTab.Navigator>
   );
 }
 
 export default function AppNavigator() {
   const { user, isLoading } = useAuth();
-
-  if (isLoading) return null; // Or a loading spinner
-
+  if (isLoading) return null;
   return (
     <NavigationContainer>
       {user ? <MainNavigator /> : <AuthNavigator />}

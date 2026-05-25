@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Linking, Alert } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { lightColors } from '../../theme';
 import apiClient from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
@@ -9,9 +10,12 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const { logout } = useAuth();
 
-  useEffect(() => {
-    fetchDocuments();
-  }, []);
+  // Refresh the list every time the Home tab is opened/focused
+  useFocusEffect(
+    useCallback(() => {
+      fetchDocuments();
+    }, [])
+  );
 
   const fetchDocuments = async () => {
     try {
@@ -24,22 +28,47 @@ export default function HomeScreen() {
     }
   };
 
+  const openPdf = async (fileUrl: string) => {
+    if (!fileUrl) {
+      Alert.alert('Preview Unavailable', 'This file is still processing or has no URL.');
+      return;
+    }
+    try {
+      await Linking.openURL(fileUrl);
+    } catch (error) {
+      Alert.alert('Error', 'Could not open the PDF.');
+    }
+  };
+
+  const deleteDocument = (id: string, filename: string) => {
+    Alert.alert(
+      "Delete PDF",
+      `Deleting "${filename}" will also lock any chat sessions that use it. Are you sure?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: async () => {
+          await apiClient.delete(`/api/documents/${id}`);
+          fetchDocuments();
+        }}
+      ]
+    );
+  };
+
   const renderItem = ({ item }: { item: any }) => (
     <View style={styles.docCard}>
-      <Text style={styles.docTitle}>{item.filename}</Text>
+      <TouchableOpacity onPress={() => openPdf(item.file_url)} disabled={item.status !== 'ready'} style={styles.docContent}>
+        <Text style={styles.docTitle}>{item.filename}</Text>
+        <View style={styles.docMeta}>
+          <Text style={[styles.docStatus, { color: item.status === 'ready' ? lightColors.success : lightColors.warning }]}>
+            {item.status.toUpperCase()}
+          </Text>
+          {item.status === 'ready' && <Text style={styles.viewPdf}>View PDF 👁️</Text>}
+        </View>
+      </TouchableOpacity>
       
-      {/* ADDED: Document ID display for easy copying to Chat screen */}
-      <Text style={styles.docId} selectable={true}>ID: {item.id}</Text>
-      
-      <View style={styles.docMeta}>
-        <Text style={[
-          styles.docStatus, 
-          { color: item.status === 'ready' ? lightColors.success : lightColors.warning }
-        ]}>
-          {item.status.toUpperCase()}
-        </Text>
-        <Text style={styles.docPages}>{item.page_count} chunks</Text>
-      </View>
+      <TouchableOpacity style={styles.deleteDocButton} onPress={() => deleteDocument(item.id, item.filename)}>
+        <Text style={styles.deleteDocText}>🗑️</Text>
+      </TouchableOpacity>
     </View>
   );
 
@@ -69,62 +98,28 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: lightColors.backgroundSecondary,
-  },
-  logoutButton: {
-    alignSelf: 'flex-end',
-    padding: 16,
-  },
-  logoutText: {
-    color: lightColors.error,
-    fontWeight: '600',
-  },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: lightColors.textPrimary,
-    marginBottom: 8,
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    color: lightColors.textSecondary,
-  },
+  container: { flex: 1, backgroundColor: lightColors.backgroundSecondary },
+  logoutButton: { alignSelf: 'flex-end', padding: 16 },
+  logoutText: { color: lightColors.error, fontWeight: '600' },
+  emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  emptyTitle: { fontSize: 20, fontWeight: 'bold', color: lightColors.textPrimary, marginBottom: 8 },
+  emptySubtitle: { fontSize: 14, color: lightColors.textSecondary },
   docCard: {
+    flexDirection: 'row',
     backgroundColor: lightColors.background,
-    padding: 16,
     borderRadius: 12,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: lightColors.borderLight,
   },
-  docTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: lightColors.textPrimary,
-    marginBottom: 4,
+  docContent: {
+    flex: 1,
+    padding: 16,
   },
-  docId: {
-    fontSize: 11,
-    color: lightColors.textTertiary,
-    marginBottom: 8,
-  },
-  docMeta: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  docStatus: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  docPages: {
-    fontSize: 12,
-    color: lightColors.textSecondary,
-  },
+  docTitle: { fontSize: 18, fontWeight: '600', color: lightColors.textPrimary, marginBottom: 8 },
+  docMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  docStatus: { fontSize: 12, fontWeight: '600' },
+  viewPdf: { fontSize: 12, color: lightColors.primary, fontWeight: '600' },
+  deleteDocButton: { padding: 16, justifyContent: 'center', alignItems: 'center', borderLeftWidth: 1, borderColor: lightColors.borderLight },
+  deleteDocText: { fontSize: 18, color: lightColors.error },
 });
